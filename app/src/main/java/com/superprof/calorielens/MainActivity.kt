@@ -55,6 +55,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.max
 
 class MainActivity : ComponentActivity() {
 
@@ -180,7 +181,11 @@ private fun CalorieCameraScreen() {
                                 override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
                                     scope.launch {
                                         val bitmap = withContext(Dispatchers.IO) {
-                                            BitmapFactory.decodeFile(photoFile.absolutePath)
+                                            decodeScaledBitmap(
+                                                photoFile = photoFile,
+                                                reqWidth = 1080,
+                                                reqHeight = 1080
+                                            )
                                         }
                                         frozenImage = bitmap
 
@@ -255,6 +260,34 @@ private fun CalorieCameraScreen() {
             )
         }
     }
+}
+
+private fun decodeScaledBitmap(
+    photoFile: File,
+    reqWidth: Int,
+    reqHeight: Int
+): Bitmap? {
+    val boundsOptions = BitmapFactory.Options().apply {
+        inJustDecodeBounds = true
+    }
+    BitmapFactory.decodeFile(photoFile.absolutePath, boundsOptions)
+
+    val photoWidth = boundsOptions.outWidth
+    val photoHeight = boundsOptions.outHeight
+    if (photoWidth <= 0 || photoHeight <= 0) return null
+
+    var inSampleSize = 1
+    if (photoHeight > reqHeight || photoWidth > reqWidth) {
+        val heightRatio = photoHeight / reqHeight
+        val widthRatio = photoWidth / reqWidth
+        inSampleSize = max(1, minOf(heightRatio, widthRatio))
+    }
+
+    val decodeOptions = BitmapFactory.Options().apply {
+        this.inSampleSize = inSampleSize
+        inPreferredConfig = Bitmap.Config.RGB_565
+    }
+    return BitmapFactory.decodeFile(photoFile.absolutePath, decodeOptions)
 }
 
 @Composable
